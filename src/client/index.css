@@ -2,11 +2,11 @@
 
 :root {
   /* Layer 1: Optical Lab Primitives */
-  --pv-obsidian-950: #090c12;
-  --pv-obsidian-900: #101520;
-  --pv-obsidian-850: #151c2a;
-  --pv-obsidian-800: #1c2537;
-  --pv-slate-700: #2a364d;
+  --pv-obsidian-950: #070a10;
+  --pv-obsidian-900: #0d121c;
+  --pv-obsidian-850: #131a28;
+  --pv-obsidian-800: #1a2335;
+  --pv-slate-700: #28354c;
   --pv-slate-400: #94a3b8;
   --pv-alabaster-100: #f1f5f9;
   --pv-amber-400: #fbbf24;
@@ -26,14 +26,8 @@
   --border-vault: var(--pv-slate-700);
   --text-primary: var(--pv-alabaster-100);
   --text-muted: var(--pv-slate-400);
-  --beam-primary: var(--pv-amber-500);
-  --beam-primary-core: var(--pv-amber-200);
-  --beam-split: var(--pv-cyan-400);
-  --beam-split-core: var(--pv-cyan-200);
-  --beam-solved: var(--pv-emerald-400);
-  --beam-solved-core: var(--pv-emerald-200);
 
-  /* Layer 3: Component Tokens */
+  /* Layer 3: Motion Curves */
   --optic-spring: cubic-bezier(0.34, 1.56, 0.64, 1);
   --sheet-ease: cubic-bezier(0.16, 1, 0.3, 1);
 }
@@ -41,6 +35,11 @@
 html,
 body {
   background-color: var(--bg-page);
+  background-image: radial-gradient(
+    ellipse 85% 55% at 50% 0%,
+    rgba(30, 41, 66, 0.32) 0%,
+    rgba(7, 10, 16, 0) 70%
+  );
   color: var(--text-primary);
   font-family:
     'SF Pro Display',
@@ -70,10 +69,59 @@ body {
   outline-offset: 2px;
 }
 
-/* Purposeful optical motion: directional photon dashes traveling along beam path */
+/* Precision machined vault chassis bevel */
+.pv-vault-chassis {
+  background: linear-gradient(165deg, #172031 0%, #0d131f 48%, #0a0f18 100%);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.08),
+    inset 0 -1px 0 rgba(0, 0, 0, 0.65),
+    0 20px 44px rgba(0, 0, 0, 0.58);
+}
+
+.pv-vault-chassis-solved {
+  background: linear-gradient(165deg, #112621 0%, #0a1715 52%, #071110 100%);
+  box-shadow:
+    inset 0 1px 0 rgba(110, 231, 183, 0.18),
+    inset 0 -1px 0 rgba(0, 0, 0, 0.65),
+    0 0 38px rgba(16, 185, 129, 0.24),
+    0 20px 44px rgba(0, 0, 0, 0.55);
+}
+
+/* Recessed optical glass well per cell */
+.pv-optical-cell {
+  background: radial-gradient(
+    circle at 50% 42%,
+    #131b2b 0%,
+    #0c121e 100%
+  );
+  box-shadow:
+    inset 0 1px 2px rgba(0, 0, 0, 0.65),
+    inset 0 -1px 0 rgba(148, 163, 184, 0.06);
+}
+
+.pv-optical-cell-rotatable {
+  background: radial-gradient(
+    circle at 50% 35%,
+    #182236 0%,
+    #0e1523 100%
+  );
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.07),
+    inset 0 -1px 2px rgba(0, 0, 0, 0.65);
+}
+
+.pv-optical-cell-rotatable:hover {
+  background: radial-gradient(
+    circle at 50% 35%,
+    #1e2b44 0%,
+    #121b2d 100%
+  );
+}
+
+/* Directional photon packets traveling along beam direction */
 @keyframes pv-photon-flow {
   from {
-    stroke-dashoffset: 24;
+    stroke-dashoffset: 28;
   }
   to {
     stroke-dashoffset: 0;
@@ -81,7 +129,26 @@ body {
 }
 
 .pv-beam-flow {
-  animation: pv-photon-flow 0.65s linear infinite;
+  animation: pv-photon-flow 0.62s linear infinite;
+}
+
+/* Subtle emitter aperture breath */
+@keyframes pv-core-pulse {
+  0%,
+  100% {
+    opacity: 0.86;
+    transform: scale(0.96);
+  }
+  50% {
+    opacity: 1;
+    transform: scale(1.06);
+  }
+}
+
+.pv-core-pulse {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: pv-core-pulse 1.9s ease-in-out infinite;
 }
 
 /* Tactile mirror/splitter rotation pop */
@@ -89,11 +156,11 @@ body {
   0% {
     transform: scale(1);
   }
-  32% {
-    transform: scale(0.91);
+  30% {
+    transform: scale(0.9);
   }
-  70% {
-    transform: scale(1.06);
+  68% {
+    transform: scale(1.07);
   }
   100% {
     transform: scale(1);
@@ -107,11 +174,11 @@ body {
 /* Receptor lock pulse ring */
 @keyframes pv-lock-ring {
   0% {
-    transform: scale(0.68);
-    opacity: 0.92;
+    transform: scale(0.65);
+    opacity: 0.95;
   }
   100% {
-    transform: scale(1.48);
+    transform: scale(1.52);
     opacity: 0;
   }
 }
@@ -119,7 +186,7 @@ body {
 .pv-lock-wave {
   transform-box: fill-box;
   transform-origin: center;
-  animation: pv-lock-ring 540ms ease-out forwards;
+  animation: pv-lock-ring 560ms ease-out forwards;
 }
 
 /* Hint ring pulse for Practice mode */
@@ -130,7 +197,7 @@ body {
     transform: scale(0.96);
   }
   50% {
-    opacity: 0.95;
+    opacity: 0.98;
     transform: scale(1.03);
   }
 }
@@ -158,7 +225,7 @@ body {
 /* Vault unlock white-hot hit-stop flash */
 @keyframes pv-hitstop-flash {
   0% {
-    opacity: 0.72;
+    opacity: 0.78;
   }
   100% {
     opacity: 0;
@@ -166,11 +233,12 @@ body {
 }
 
 .pv-hitstop-overlay {
-  animation: pv-hitstop-flash 260ms ease-out forwards;
+  animation: pv-hitstop-flash 280ms ease-out forwards;
 }
 
 @media (prefers-reduced-motion: reduce) {
   .pv-beam-flow,
+  .pv-core-pulse,
   .pv-pop,
   .pv-lock-wave,
   .pv-hint-ring,

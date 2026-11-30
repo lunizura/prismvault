@@ -581,7 +581,7 @@ export const PrismVaultApp = () => {
   }, [refreshLeaderboard]);
 
   return (
-    <div className="flex min-h-full w-full flex-col bg-[#090c12] text-slate-100">
+    <div className="flex min-h-full w-full flex-col text-slate-100">
       {/* Top Bar */}
       <header className="mx-auto flex w-full max-w-[460px] items-center justify-between gap-2 px-3 pt-3 pb-2">
         <div className="flex items-center gap-2">
