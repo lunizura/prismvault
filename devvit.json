@@ -1,6 +1,6 @@
 {
   "$schema": "https://developers.reddit.com/schema/config-file.v1.json",
-  "name": "prismvault",
+  "name": "prismvaultdaily",
   "post": {
     "dir": "dist/client",
     "entrypoints": {
@@ -20,7 +20,9 @@
   "permissions": {
     "reddit": {
       "enable": true,
-      "asUser": ["SUBMIT_COMMENT"]
+      "asUser": [
+        "SUBMIT_COMMENT"
+      ]
     }
   },
   "menu": {
@@ -40,5 +42,8 @@
   "scripts": {
     "dev": "vite build --watch",
     "build": "vite build"
+  },
+  "dev": {
+    "subreddit": "prismvaultdaily_dev"
   }
 }
