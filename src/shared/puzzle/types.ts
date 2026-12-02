@@ -40,9 +40,12 @@ export type RotatablePiece = {
 
 export type PuzzleMode = 'daily' | 'practice';
 
+export type DifficultyTier = 'standard' | 'hard' | 'expert' | 'master';
+
 export type PuzzleSpec = {
   seed: string;
   mode: PuzzleMode;
+  difficulty: DifficultyTier;
   dateKey?: string;
   puzzleNumber: number;
   gridSize: number;

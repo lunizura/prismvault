@@ -18,6 +18,7 @@ import {
 type VictorySheetProps = {
   open: boolean;
   mode: PuzzleMode;
+  replayingDaily: boolean;
   puzzleNumber: number;
   dateKey: string;
   moves: number;
@@ -33,6 +34,7 @@ type VictorySheetProps = {
   onShareToComments: () => void;
   onCopyShareText: (text: string) => void;
   onOpenLeaderboard: () => void;
+  onReplayDaily: () => void;
   onPlayEndless: () => void;
   onClose: () => void;
 };
@@ -40,6 +42,7 @@ type VictorySheetProps = {
 export function VictorySheet({
   open,
   mode,
+  replayingDaily,
   puzzleNumber,
   dateKey,
   moves,
@@ -55,6 +58,7 @@ export function VictorySheet({
   onShareToComments,
   onCopyShareText,
   onOpenLeaderboard,
+  onReplayDaily,
   onPlayEndless,
   onClose,
 }: VictorySheetProps) {
@@ -111,7 +115,7 @@ export function VictorySheet({
         <div className="flex items-start justify-between border-b border-[#1f2a3e] bg-[#0e1b18] px-5 py-4">
           <div>
             <span className="inline-block rounded bg-emerald-400/15 px-2 py-0.5 font-mono-tabular text-[11px] font-semibold tracking-wider text-emerald-300">
-              {rating}
+              {replayingDaily ? `${rating} · UNRANKED REPLAY` : rating}
             </span>
             <h2
               id="pv-victory-title"
@@ -225,13 +229,22 @@ export function VictorySheet({
                   </button>
                 </div>
 
-                <button
-                  type="button"
-                  onClick={onPlayEndless}
-                  className="flex min-h-[44px] w-full cursor-pointer items-center justify-center rounded-xl border border-sky-400/35 bg-sky-500/10 px-4 text-xs font-semibold text-sky-300 transition-colors hover:bg-sky-500/20"
-                >
-                  Keep Playing in Endless Practice Mode
-                </button>
+                <div className="grid grid-cols-2 gap-2.5">
+                  <button
+                    type="button"
+                    onClick={onReplayDaily}
+                    className="flex min-h-[44px] cursor-pointer items-center justify-center rounded-xl border border-[#2a3852] bg-[#141c2b] px-3 text-xs font-semibold text-slate-200 transition-colors hover:bg-[#1d283d]"
+                  >
+                    Replay (Unranked)
+                  </button>
+                  <button
+                    type="button"
+                    onClick={onPlayEndless}
+                    className="flex min-h-[44px] cursor-pointer items-center justify-center rounded-xl border border-sky-400/35 bg-sky-500/10 px-3 text-xs font-semibold text-sky-300 transition-colors hover:bg-sky-500/20"
+                  >
+                    Endless Mode
+                  </button>
+                </div>
               </div>
             </>
           ) : (

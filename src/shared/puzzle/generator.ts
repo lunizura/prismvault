@@ -4,6 +4,7 @@ import {
   DIR_DELTA,
   GRID_SIZE,
   type CellDef,
+  type DifficultyTier,
   type Direction,
   type MirrorOrientation,
   type PuzzleMode,
@@ -22,6 +23,134 @@ type StepCandidate = {
   col: number;
   dist: number;
 };
+
+type DifficultyConfig = {
+  tier: DifficultyTier;
+  minTargets: number;
+  maxTargets: number;
+  maxSplitters: number;
+  minRotatables: number;
+  maxTreeRotatables: number;
+  maxTotalRotatables: number;
+  minPar: number;
+  maxPar: number;
+  minDecoys: number;
+  maxDecoys: number;
+  minWalls: number;
+  maxWalls: number;
+  minSegments: number;
+  requireZeroStartLit: boolean;
+};
+
+const DAILY_CONFIG: DifficultyConfig = {
+  tier: 'standard',
+  minTargets: 2,
+  maxTargets: 3,
+  maxSplitters: 2,
+  minRotatables: 5,
+  maxTreeRotatables: 7,
+  maxTotalRotatables: 8,
+  minPar: 4,
+  maxPar: 7,
+  minDecoys: 1,
+  maxDecoys: 2,
+  minWalls: 2,
+  maxWalls: 4,
+  minSegments: 8,
+  requireZeroStartLit: false,
+};
+
+const ENDLESS_TIER_CONFIGS: Record<DifficultyTier, DifficultyConfig> = {
+  standard: {
+    tier: 'standard',
+    minTargets: 2,
+    maxTargets: 3,
+    maxSplitters: 2,
+    minRotatables: 5,
+    maxTreeRotatables: 7,
+    maxTotalRotatables: 8,
+    minPar: 4,
+    maxPar: 6,
+    minDecoys: 1,
+    maxDecoys: 2,
+    minWalls: 2,
+    maxWalls: 3,
+    minSegments: 8,
+    requireZeroStartLit: false,
+  },
+  hard: {
+    tier: 'hard',
+    minTargets: 3,
+    maxTargets: 3,
+    maxSplitters: 2,
+    minRotatables: 6,
+    maxTreeRotatables: 8,
+    maxTotalRotatables: 9,
+    minPar: 5,
+    maxPar: 7,
+    minDecoys: 2,
+    maxDecoys: 2,
+    minWalls: 3,
+    maxWalls: 4,
+    minSegments: 10,
+    requireZeroStartLit: false,
+  },
+  expert: {
+    tier: 'expert',
+    minTargets: 3,
+    maxTargets: 4,
+    maxSplitters: 3,
+    minRotatables: 7,
+    maxTreeRotatables: 9,
+    maxTotalRotatables: 10,
+    minPar: 6,
+    maxPar: 8,
+    minDecoys: 2,
+    maxDecoys: 3,
+    minWalls: 3,
+    maxWalls: 5,
+    minSegments: 12,
+    requireZeroStartLit: true,
+  },
+  master: {
+    tier: 'master',
+    minTargets: 4,
+    maxTargets: 4,
+    maxSplitters: 3,
+    minRotatables: 8,
+    maxTreeRotatables: 9,
+    maxTotalRotatables: 10,
+    minPar: 7,
+    maxPar: 9,
+    minDecoys: 2,
+    maxDecoys: 3,
+    minWalls: 3,
+    maxWalls: 5,
+    minSegments: 13,
+    requireZeroStartLit: true,
+  },
+};
+
+export function getEndlessDifficultyForLevel(levelNumber: number): DifficultyTier {
+  const lvl = Math.max(1, Math.floor(levelNumber));
+  if (lvl <= 2) return 'standard';
+  if (lvl <= 5) return 'hard';
+  if (lvl <= 9) return 'expert';
+  return 'master';
+}
+
+export function getFirstLevelForDifficulty(tier: DifficultyTier): number {
+  switch (tier) {
+    case 'standard':
+      return 1;
+    case 'hard':
+      return 3;
+    case 'expert':
+      return 6;
+    case 'master':
+      return 10;
+  }
+}
 
 function buildPerimeterEmitters(): EmitterCandidate[] {
   const list: EmitterCandidate[] = [];
@@ -44,9 +173,6 @@ function inBounds(row: number, col: number): boolean {
   return row >= 0 && row < GRID_SIZE && col >= 0 && col < GRID_SIZE;
 }
 
-/**
- * Finds all empty, uncrossed cells along a ray starting one cell ahead of (row, col).
- */
 function findRayOpenSteps(
   startRow: number,
   startCol: number,
@@ -95,10 +221,12 @@ type CandidateBoard = {
 };
 
 /**
- * Synthesizes a valid solved 6x6 optical branching tree:
- * Emitter -> [mirrors & 1-2 splitters] -> 2-3 absorbing targets + walls + 1-2 decoy optics.
+ * Synthesizes a valid solved 6x6 optical branching tree scaled by `config`.
  */
-function synthesizeCandidate(rng: () => number): CandidateBoard | null {
+function synthesizeCandidate(
+  rng: () => number,
+  config: DifficultyConfig
+): CandidateBoard | null {
   const cells: CellDef[] = [];
   for (let r = 0; r < GRID_SIZE; r++) {
     for (let c = 0; c < GRID_SIZE; c++) {
@@ -124,8 +252,13 @@ function synthesizeCandidate(rng: () => number): CandidateBoard | null {
   occupied.add(emitterIdx);
   rayPassage.add(emitterIdx);
 
-  const wantThreeTargets = rng() < 0.65;
-  const targetGoal = wantThreeTargets ? 3 : 2;
+  const targetGoal =
+    config.minTargets === config.maxTargets
+      ? config.minTargets
+      : rng() < 0.65
+        ? config.maxTargets
+        : config.minTargets;
+
   let targetsPlaced = 0;
   let splittersPlaced = 0;
 
@@ -147,9 +280,8 @@ function synthesizeCandidate(rng: () => number): CandidateBoard | null {
     },
   ];
 
-  // Expand branches into a coherent optical tree
   let guard = 0;
-  while (openBranches.length > 0 && guard < 24) {
+  while (openBranches.length > 0 && guard < 32) {
     guard++;
     const branch = openBranches.shift();
     if (!branch) break;
@@ -158,20 +290,19 @@ function synthesizeCandidate(rng: () => number): CandidateBoard | null {
     if (steps.length === 0) return null;
 
     const needMoreTargets = targetsPlaced + openBranches.length < targetGoal;
+    const splitterLimit = Math.min(config.maxSplitters, targetGoal - 1);
     const shouldSplit =
       branch.canSplit &&
       needMoreTargets &&
-      splittersPlaced < (targetGoal === 3 ? 2 : 1) &&
+      splittersPlaced < splitterLimit &&
       steps.length >= 2 &&
-      rotatables.length < 7;
+      rotatables.length < config.maxTreeRotatables;
 
     if (shouldSplit) {
-      // Pick a splitter cell that still leaves at least 1 open cell straight ahead
       const splitCandidates = steps.slice(0, steps.length - 1);
       const chosen = pickRandom(rng, splitCandidates);
       if (!chosen) return null;
 
-      // Try both orientations to find one that has room for a reflected branch
       const orientOrder: MirrorOrientation[] = rng() < 0.5 ? [0, 1] : [1, 0];
       let chosenOrient: MirrorOrientation | null = null;
       let reflDir: Direction = 0;
@@ -206,27 +337,26 @@ function synthesizeCandidate(rng: () => number): CandidateBoard | null {
         occupied.add(sIdx);
         splittersPlaced++;
 
-        // Push straight-through branch and reflected branch
+        const allowChildSplit = splittersPlaced < splitterLimit;
         openBranches.push({
           row: chosen.row,
           col: chosen.col,
           dir: branch.dir,
           bouncesLeft: randInt(rng, 1, 2),
-          canSplit: splittersPlaced < targetGoal - 1,
+          canSplit: allowChildSplit,
         });
         openBranches.push({
           row: chosen.row,
           col: chosen.col,
           dir: reflDir,
           bouncesLeft: randInt(rng, 1, 2),
-          canSplit: false,
+          canSplit: allowChildSplit && targetGoal >= 4,
         });
         continue;
       }
     }
 
-    if (branch.bouncesLeft > 0 && rotatables.length < 7) {
-      // Place a mirror along this ray
+    if (branch.bouncesLeft > 0 && rotatables.length < config.maxTreeRotatables) {
       const shuffledSteps = shuffleInPlace(rng, [...steps]);
       let placedMirror = false;
 
@@ -272,8 +402,7 @@ function synthesizeCandidate(rng: () => number): CandidateBoard | null {
       if (placedMirror) continue;
     }
 
-    // Terminate this branch with an absorbing target crystal receptor!
-    // Prefer a cell at distance >= 2 if available so beams have dramatic length
+    // Terminate branch with an absorbing crystal receptor
     const preferredSteps = steps.filter((s) => s.dist >= 2);
     const chosenTarget = pickRandom(
       rng,
@@ -293,17 +422,20 @@ function synthesizeCandidate(rng: () => number): CandidateBoard | null {
     targetsPlaced++;
   }
 
-  if (targetsPlaced < 2 || splittersPlaced < 1 || rotatables.length < 5) {
+  if (
+    targetsPlaced < config.minTargets ||
+    splittersPlaced < 1 ||
+    rotatables.length < config.minRotatables
+  ) {
     return null;
   }
 
-  // Verify the constructed solution actually solves all targets
   const solvedTrace = traceBoard(cells, solvedOrientations, targetsPlaced);
-  if (!solvedTrace.isSolved || solvedTrace.segments.length < 8) {
+  if (!solvedTrace.isSolved || solvedTrace.segments.length < config.minSegments) {
     return null;
   }
 
-  // Add 1-2 decoy rotatable mirrors (not on solved ray passage) to reward real optical deduction
+  // Add decoy rotatable optics (mirrors or occasional decoy splitter in Expert/Master)
   const freeCells: number[] = [];
   for (let i = 0; i < cells.length; i++) {
     if (!occupied.has(i) && !rayPassage.has(i)) {
@@ -312,7 +444,11 @@ function synthesizeCandidate(rng: () => number): CandidateBoard | null {
   }
   shuffleInPlace(rng, freeCells);
 
-  const decoyCount = Math.min(rotatables.length <= 6 ? 2 : 1, 8 - rotatables.length);
+  const desiredDecoys = randInt(rng, config.minDecoys, config.maxDecoys);
+  const decoyCount = Math.min(
+    desiredDecoys,
+    Math.max(0, config.maxTotalRotatables - rotatables.length)
+  );
   for (let d = 0; d < decoyCount && freeCells.length > 0; d++) {
     const cellIdx = freeCells.pop();
     if (cellIdx === undefined) break;
@@ -320,25 +456,29 @@ function synthesizeCandidate(rng: () => number): CandidateBoard | null {
     const col = cellIdx % GRID_SIZE;
     const rotIdx = rotatables.length;
     const orient: MirrorOrientation = rng() < 0.5 ? 0 : 1;
+    const kind: 'mirror' | 'splitter' =
+      (config.tier === 'expert' || config.tier === 'master') && d === 0 && rng() < 0.4
+        ? 'splitter'
+        : 'mirror';
     cells[cellIdx] = {
       row,
       col,
-      kind: 'mirror',
+      kind,
       rotatableIndex: rotIdx,
     };
     rotatables.push({
       index: rotIdx,
       row,
       col,
-      kind: 'mirror',
+      kind,
       initialOrientation: orient,
     });
     solvedOrientations.push(orient);
     occupied.add(cellIdx);
   }
 
-  // Add 2-4 architectural obsidian walls in remaining untouched cells
-  const wallCount = randInt(rng, 2, 4);
+  // Add architectural obsidian walls in remaining untouched cells
+  const wallCount = randInt(rng, config.minWalls, config.maxWalls);
   for (let w = 0; w < wallCount && freeCells.length > 0; w++) {
     const cellIdx = freeCells.pop();
     if (cellIdx === undefined) break;
@@ -348,7 +488,6 @@ function synthesizeCandidate(rng: () => number): CandidateBoard | null {
     occupied.add(cellIdx);
   }
 
-  // Re-verify solved state after placing decoys and walls
   const finalSolvedCheck = traceBoard(cells, solvedOrientations, targetsPlaced);
   if (!finalSolvedCheck.isSolved) {
     return null;
@@ -381,22 +520,20 @@ function maskToOrientations(mask: number, len: number): MirrorOrientation[] {
 }
 
 /**
- * Exhaustively finds all winning bitmasks for a candidate board (2^K <= 512)
- * and chooses a scrambled starting state whose EXACT shortest Hamming distance
- * to ANY winning state is in [minPar, maxPar].
+ * Exhaustively evaluates all 2^K states (K <= 10, <= 1024 states) to find a starting
+ * scramble with exact shortest Hamming distance to ANY winning state in [minPar, maxPar].
  */
 function findVerifiedScramble(
   board: CandidateBoard,
   rng: () => number,
-  minPar: number,
-  maxPar: number
+  config: DifficultyConfig
 ): {
   initialOrientations: MirrorOrientation[];
   solutionOrientations: MirrorOrientation[];
   par: number;
 } | null {
   const k = board.rotatables.length;
-  if (k < minPar || k > 9) return null;
+  if (k < config.minPar || k > 10) return null;
 
   const totalStates = 1 << k;
   const winningMasks: number[] = [];
@@ -411,7 +548,6 @@ function findVerifiedScramble(
 
   if (winningMasks.length === 0) return null;
 
-  // Evaluate candidate starting states and find exact shortest distance to the closest win
   const validStarts: Array<{
     startMask: number;
     bestWinMask: number;
@@ -433,10 +569,13 @@ function findVerifiedScramble(
       }
     }
 
-    if (minDist >= minPar && minDist <= maxPar) {
+    if (minDist >= config.minPar && minDist <= config.maxPar) {
       const startOrientations = maskToOrientations(startMask, k);
       const startTrace = traceBoard(board.cells, startOrientations, board.targetCount);
       if (!startTrace.isSolved && startTrace.segments.length >= 2) {
+        if (config.requireZeroStartLit && startTrace.litTargetCount > 0) {
+          continue;
+        }
         validStarts.push({
           startMask,
           bestWinMask: bestWin,
@@ -449,7 +588,6 @@ function findVerifiedScramble(
 
   if (validStarts.length === 0) return null;
 
-  // Prefer starts with 0 targets lit initially (cleaner "a-ha!" progression) and par 4-6
   const zeroLitStarts = validStarts.filter((s) => s.initialLit === 0);
   const pool = zeroLitStarts.length > 0 ? zeroLitStarts : validStarts;
   const chosen = pickRandom(rng, pool);
@@ -464,23 +602,23 @@ function findVerifiedScramble(
 
 /**
  * Generates a deterministic, solver-verified 6x6 PrismVault puzzle.
- * Guaranteed solvable with an exact known optimal `par` move count (4..7).
  */
 export function generatePuzzle(
   seed: string,
   mode: PuzzleMode,
   puzzleNumber: number,
-  dateKey?: string
+  dateKey?: string,
+  configOverride?: DifficultyConfig
 ): PuzzleSpec {
-  const MIN_PAR = 4;
-  const MAX_PAR = 7;
+  const config = configOverride ?? DAILY_CONFIG;
+  const maxAttempts = config.tier === 'master' ? 480 : 280;
 
-  for (let attempt = 0; attempt < 240; attempt++) {
+  for (let attempt = 0; attempt < maxAttempts; attempt++) {
     const rng = createPrng(`prismvault:v1:${seed}:attempt:${attempt}`);
-    const candidate = synthesizeCandidate(rng);
+    const candidate = synthesizeCandidate(rng, config);
     if (!candidate) continue;
 
-    const scramble = findVerifiedScramble(candidate, rng, MIN_PAR, MAX_PAR);
+    const scramble = findVerifiedScramble(candidate, rng, config);
     if (!scramble) continue;
 
     const rotatables: RotatablePiece[] = candidate.rotatables.map((piece, idx) => ({
@@ -491,6 +629,7 @@ export function generatePuzzle(
     const spec: PuzzleSpec = {
       seed,
       mode,
+      difficulty: config.tier,
       puzzleNumber,
       gridSize: GRID_SIZE,
       cells: candidate.cells,
@@ -506,17 +645,62 @@ export function generatePuzzle(
     return spec;
   }
 
-  // Deterministic rock-solid fallback (should never be hit, guarantees zero runtime crashes)
-  return buildFallbackPuzzle(seed, mode, puzzleNumber, dateKey);
+  // Graceful relaxed retry before hand-crafted fallback (keeps hard tiers strong without failing)
+  if (config.tier === 'master' || config.tier === 'expert') {
+    const relaxed: DifficultyConfig = {
+      ...config,
+      minTargets: 3,
+      minPar: Math.max(5, config.minPar - 1),
+      requireZeroStartLit: false,
+    };
+    for (let attempt = 0; attempt < 240; attempt++) {
+      const rng = createPrng(`prismvault:v1:${seed}:relaxed:${attempt}`);
+      const candidate = synthesizeCandidate(rng, relaxed);
+      if (!candidate) continue;
+      const scramble = findVerifiedScramble(candidate, rng, relaxed);
+      if (!scramble) continue;
+      return {
+        seed,
+        mode,
+        difficulty: config.tier,
+        puzzleNumber,
+        gridSize: GRID_SIZE,
+        cells: candidate.cells,
+        rotatables: candidate.rotatables.map((piece, idx) => ({
+          ...piece,
+          initialOrientation: scramble.initialOrientations[idx] ?? 0,
+        })),
+        par: scramble.par,
+        targetCount: candidate.targetCount,
+        solutionOrientations: scramble.solutionOrientations,
+      };
+    }
+  }
+
+  return buildFallbackPuzzle(seed, mode, puzzleNumber, config.tier, dateKey);
 }
 
 export function generateDailyPuzzle(dateKey: string): PuzzleSpec {
-  return generatePuzzle(`daily:${dateKey}`, 'daily', getPuzzleNumber(dateKey), dateKey);
+  return generatePuzzle(
+    `daily:${dateKey}`,
+    'daily',
+    getPuzzleNumber(dateKey),
+    dateKey,
+    DAILY_CONFIG
+  );
 }
 
 export function generatePracticePuzzle(levelNumber: number): PuzzleSpec {
   const safeLevel = Math.max(1, Math.floor(levelNumber));
-  return generatePuzzle(`practice:vault:${safeLevel}`, 'practice', safeLevel);
+  const tier = getEndlessDifficultyForLevel(safeLevel);
+  const config = ENDLESS_TIER_CONFIGS[tier];
+  return generatePuzzle(
+    `practice:vault:${safeLevel}`,
+    'practice',
+    safeLevel,
+    undefined,
+    config
+  );
 }
 
 /**
@@ -526,6 +710,7 @@ function buildFallbackPuzzle(
   seed: string,
   mode: PuzzleMode,
   puzzleNumber: number,
+  difficulty: DifficultyTier,
   dateKey?: string
 ): PuzzleSpec {
   const cells: CellDef[] = [];
@@ -535,19 +720,13 @@ function buildFallbackPuzzle(
     }
   }
 
-  // Emitter at (2, 0) firing East
   cells[idxOf(2, 0)] = { row: 2, col: 0, kind: 'emitter', dir: 1 };
-  // Splitter at (2, 2): solved = '/' (0) -> goes E to (2, 4) mirror and N to (0, 2) mirror
   cells[idxOf(2, 2)] = { row: 2, col: 2, kind: 'splitter', rotatableIndex: 0 };
-  // Mirror 1 at (0, 2): solved = '/' (0) -> goes E to target 0 at (0, 5)
   cells[idxOf(0, 2)] = { row: 0, col: 2, kind: 'mirror', rotatableIndex: 1 };
   cells[idxOf(0, 5)] = { row: 0, col: 5, kind: 'target', targetIndex: 0 };
-  // Mirror 2 at (2, 4): solved = '\' (1) -> goes S to (4, 4) mirror
   cells[idxOf(2, 4)] = { row: 2, col: 4, kind: 'mirror', rotatableIndex: 2 };
-  // Mirror 3 at (4, 4): solved = '/' (0) -> goes W to target 1 at (4, 1)
   cells[idxOf(4, 4)] = { row: 4, col: 4, kind: 'mirror', rotatableIndex: 3 };
   cells[idxOf(4, 1)] = { row: 4, col: 1, kind: 'target', targetIndex: 1 };
-  // Walls
   cells[idxOf(1, 4)] = { row: 1, col: 4, kind: 'wall' };
   cells[idxOf(3, 2)] = { row: 3, col: 2, kind: 'wall' };
   cells[idxOf(5, 3)] = { row: 5, col: 3, kind: 'wall' };
@@ -562,6 +741,7 @@ function buildFallbackPuzzle(
   const spec: PuzzleSpec = {
     seed,
     mode,
+    difficulty,
     puzzleNumber,
     gridSize: GRID_SIZE,
     cells,

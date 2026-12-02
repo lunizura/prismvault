@@ -75,20 +75,32 @@ void describe('PrismVault deterministic optical puzzle engine', async () => {
     }
   });
 
-  await it('generates distinct, verified practice/endless boards across 30 levels', () => {
+  await it('generates distinct, escalating 4-tier Endless boards across 16 levels', () => {
     const seedsSeen = new Set<string>();
-    for (let level = 1; level <= 30; level++) {
+    const tiersSeen = new Set<string>();
+    for (let level = 1; level <= 16; level++) {
       const puzzle = generatePracticePuzzle(level);
       assert.equal(puzzle.mode, 'practice');
       assert.equal(puzzle.puzzleNumber, level);
       assert.ok(!seedsSeen.has(puzzle.seed));
       seedsSeen.add(puzzle.seed);
+      tiersSeen.add(puzzle.difficulty);
+
+      if (level >= 10) {
+        assert.equal(puzzle.difficulty, 'master');
+        assert.ok(puzzle.targetCount >= 3, `Master #${level} targets too low: ${puzzle.targetCount}`);
+        assert.ok(puzzle.par >= 6, `Master #${level} par too low: ${puzzle.par}`);
+      }
 
       const initial = puzzle.rotatables.map((r) => r.initialOrientation);
       assert.equal(tracePuzzle(puzzle, initial).isSolved, false);
       assert.equal(tracePuzzle(puzzle, puzzle.solutionOrientations).isSolved, true);
       assert.equal(hammingDistance(initial, puzzle.solutionOrientations), puzzle.par);
     }
+    assert.deepEqual(
+      Array.from(tiersSeen).sort(),
+      ['expert', 'hard', 'master', 'standard']
+    );
   });
 
   await it('terminates cleanly on closed mirror/splitter feedback loops', () => {

@@ -15,9 +15,12 @@ import {
   formatDuration,
   generateDailyPuzzle,
   generatePracticePuzzle,
+  getEndlessDifficultyForLevel,
+  getFirstLevelForDifficulty,
   getMsUntilNextUtcDay,
   getTodayDateKey,
   tracePuzzle,
+  type DifficultyTier,
   type MirrorOrientation,
   type PuzzleMode,
   type PuzzleSpec,
@@ -56,6 +59,17 @@ const EMPTY_STATS: PlayerStats = {
   parCount: 0,
   lastSolvedDate: null,
 };
+
+const DIFFICULTY_TIERS: ReadonlyArray<{
+  tier: DifficultyTier;
+  label: string;
+  activeClass: string;
+}> = [
+  { tier: 'standard', label: 'Normal', activeClass: 'border-sky-400/50 bg-sky-500/15 text-sky-200' },
+  { tier: 'hard', label: 'Hard', activeClass: 'border-amber-400/50 bg-amber-500/15 text-amber-200' },
+  { tier: 'expert', label: 'Expert', activeClass: 'border-orange-400/55 bg-orange-500/15 text-orange-200' },
+  { tier: 'master', label: 'Master', activeClass: 'border-rose-400/55 bg-rose-500/15 text-rose-200' },
+];
 
 function initialAnglesForPuzzle(
   puzzle: PuzzleSpec,
@@ -115,6 +129,7 @@ export const PrismVaultApp = () => {
   const [litHistory, setLitHistory] = useState<number[]>([]);
   const [undoStack, setUndoStack] = useState<MoveHistoryItem[]>([]);
   const [solved, setSolved] = useState<boolean>(false);
+  const [replayingDaily, setReplayingDaily] = useState<boolean>(false);
   const [elapsedMs, setElapsedMs] = useState<number>(0);
   const [startedAt, setStartedAt] = useState<number | null>(null);
 
@@ -153,6 +168,7 @@ export const PrismVaultApp = () => {
     (nextPuzzle: PuzzleSpec, existingDaily: DailySolveRecord | null) => {
       setHintRotatableIndex(null);
       setHitStopActive(false);
+      setReplayingDaily(false);
 
       if (nextPuzzle.mode === 'daily' && existingDaily) {
         setOrientations([...nextPuzzle.solutionOrientations]);
@@ -492,6 +508,39 @@ export const PrismVaultApp = () => {
     loadBoardForPuzzle(nextPuzzle, null);
   }, [mode, practiceLevel, loadBoardForPuzzle]);
 
+  const handleSelectPracticeTier = useCallback(
+    (tier: DifficultyTier) => {
+      const targetLevel = getFirstLevelForDifficulty(tier);
+      setVictoryOpen(false);
+      setMode('practice');
+      setPracticeLevel(targetLevel);
+      const nextPuzzle = generatePracticePuzzle(targetLevel);
+      loadBoardForPuzzle(nextPuzzle, null);
+    },
+    [loadBoardForPuzzle]
+  );
+
+  const handleReplayDaily = useCallback(() => {
+    if (mode !== 'daily') return;
+    setVictoryOpen(false);
+    setHintRotatableIndex(null);
+    setHitStopActive(false);
+    const dailyPuzzle = generateDailyPuzzle(dateKey);
+    const initOrients = dailyPuzzle.rotatables.map((r) => r.initialOrientation);
+    setOrientations(initOrients);
+    setVisualAngles(initialAnglesForPuzzle(dailyPuzzle, initOrients));
+    setMoves(0);
+    setElapsedMs(0);
+    setLitHistory([]);
+    setUndoStack([]);
+    setSolved(false);
+    setStartedAt(null);
+    setReplayingDaily(true);
+    // Keep solveRecordedRef true if already solved officially so Redis rank/streak stays locked
+    solveRecordedRef.current = todayResult !== null;
+    vaultAudio.playUtility('reset');
+  }, [mode, dateKey, todayResult]);
+
   const handlePracticeHint = useCallback(() => {
     if (mode !== 'practice' || solved) return;
     const mismatchedIdx = orientations.findIndex(
@@ -663,9 +712,53 @@ export const PrismVaultApp = () => {
                 : 'text-slate-400 hover:text-slate-200'
             }`}
           >
-            Endless Practice #{practiceLevel}
+            Endless #{practiceLevel} · {getEndlessDifficultyForLevel(practiceLevel).toUpperCase()}
           </button>
         </div>
+
+        {/* Endless Difficulty Quick-Jump Bar */}
+        {mode === 'practice' && (
+          <div
+            aria-label="Endless difficulty tier"
+            className="grid grid-cols-4 gap-1.5"
+          >
+            {DIFFICULTY_TIERS.map(({ tier, label, activeClass }) => {
+              const isActive = puzzle.difficulty === tier;
+              return (
+                <button
+                  key={tier}
+                  type="button"
+                  onClick={() => handleSelectPracticeTier(tier)}
+                  className={`min-h-[34px] cursor-pointer rounded-lg border px-2 text-[11px] font-semibold transition-colors ${
+                    isActive
+                      ? activeClass
+                      : 'border-[#1f2a3e] bg-[#0e1420] text-slate-400 hover:border-[#2c3b57] hover:text-slate-200'
+                  }`}
+                >
+                  {label}
+                </button>
+              );
+            })}
+          </div>
+        )}
+
+        {/* Unranked Daily Replay Banner */}
+        {mode === 'daily' && replayingDaily && (
+          <div className="flex items-center justify-between rounded-lg border border-amber-500/30 bg-amber-500/10 px-3 py-1.5 text-[11px] text-amber-200">
+            <span>Unranked Replay (your official rank &amp; streak stay locked)</span>
+            {todayResult && (
+              <button
+                type="button"
+                onClick={() => {
+                  loadBoardForPuzzle(generateDailyPuzzle(dateKey), todayResult);
+                }}
+                className="cursor-pointer font-semibold text-amber-300 underline-offset-2 hover:underline"
+              >
+                Exit
+              </button>
+            )}
+          </div>
+        )}
 
         {/* Telemetry Strip */}
         <section
@@ -673,7 +766,11 @@ export const PrismVaultApp = () => {
           className="grid grid-cols-4 gap-1.5 rounded-xl border border-[#1f2a3e] bg-[#101520] px-2.5 py-2 text-center"
         >
           <div>
-            <div className="font-mono-tabular text-sm font-bold text-slate-100">
+            <div
+              className={`font-mono-tabular text-sm font-bold ${
+                moves > puzzle.par ? 'text-amber-300' : 'text-slate-100'
+              }`}
+            >
               {moves}
               <span className="text-xs font-normal text-slate-400">/{puzzle.par}</span>
             </div>
@@ -683,19 +780,26 @@ export const PrismVaultApp = () => {
           </div>
 
           <div>
-            <div
-              className={`font-mono-tabular text-sm font-bold ${
-                trace.isSolved
-                  ? 'text-emerald-400'
-                  : trace.litTargetCount > 0
-                    ? 'text-amber-300'
-                    : 'text-slate-300'
-              }`}
-            >
-              {trace.litTargetCount}/{trace.totalTargets}
+            <div className="flex items-center justify-center gap-1 pt-0.5">
+              {Array.from({ length: trace.totalTargets }).map((_, idx) => {
+                const isLit = idx < trace.litTargetCount;
+                return (
+                  <span
+                    key={idx}
+                    aria-hidden="true"
+                    className={`h-2.5 w-2.5 rotate-45 rounded-[2px] border transition-all duration-200 ${
+                      trace.isSolved
+                        ? 'scale-110 border-emerald-200 bg-emerald-400 shadow-[0_0_8px_rgba(52,211,153,0.75)]'
+                        : isLit
+                          ? 'scale-105 border-amber-200 bg-amber-400 shadow-[0_0_7px_rgba(251,191,36,0.7)]'
+                          : 'border-slate-600 bg-slate-800/80'
+                    }`}
+                  />
+                );
+              })}
             </div>
-            <div className="text-[10px] tracking-wide text-slate-400 uppercase">
-              Receptors
+            <div className="mt-1 font-mono-tabular text-[10px] tracking-wide text-slate-400 uppercase">
+              {trace.litTargetCount}/{trace.totalTargets} Locks
             </div>
           </div>
 
@@ -811,18 +915,29 @@ export const PrismVaultApp = () => {
               <button
                 type="button"
                 onClick={() => setVictoryOpen(true)}
-                className="flex min-h-[46px] flex-1 cursor-pointer items-center justify-center gap-2 rounded-xl bg-emerald-400 px-4 text-xs font-bold text-[#061510] transition-colors hover:bg-emerald-300"
+                className="flex min-h-[46px] flex-1 cursor-pointer items-center justify-center gap-2 rounded-xl bg-emerald-400 px-3.5 text-xs font-bold text-[#061510] transition-colors hover:bg-emerald-300"
               >
                 <ShareCommentIcon className="h-4 w-4" />
-                {mode === 'daily' ? 'Results & Share Grid' : 'View Clear Summary'}
+                {mode === 'daily' ? 'Results & Share' : 'Clear Summary'}
               </button>
+
+              {mode === 'daily' && (
+                <button
+                  type="button"
+                  onClick={handleReplayDaily}
+                  className="flex min-h-[46px] cursor-pointer items-center justify-center gap-1.5 rounded-xl border border-[#2a3852] bg-[#121927] px-3.5 text-xs font-semibold text-slate-200 transition-colors hover:bg-[#1a2438]"
+                >
+                  <ResetIcon className="h-3.5 w-3.5" />
+                  Replay
+                </button>
+              )}
 
               <button
                 type="button"
                 onClick={handleNextPracticeLevel}
-                className="flex min-h-[46px] cursor-pointer items-center justify-center rounded-xl border border-sky-400/40 bg-sky-500/15 px-4 text-xs font-semibold text-sky-200 transition-colors hover:bg-sky-500/25"
+                className="flex min-h-[46px] cursor-pointer items-center justify-center rounded-xl border border-sky-400/40 bg-sky-500/15 px-3.5 text-xs font-semibold text-sky-200 transition-colors hover:bg-sky-500/25"
               >
-                {mode === 'daily' ? 'Endless Mode' : `Next #${practiceLevel + 1}`}
+                {mode === 'daily' ? 'Endless' : `Next #${practiceLevel + 1}`}
               </button>
             </>
           )}
@@ -840,13 +955,22 @@ export const PrismVaultApp = () => {
       <VictorySheet
         open={victoryOpen}
         mode={mode}
+        replayingDaily={replayingDaily}
         puzzleNumber={puzzle.puzzleNumber}
         dateKey={dateKey}
-        moves={moves}
+        moves={mode === 'daily' && !replayingDaily && todayResult ? todayResult.moves : moves}
         par={puzzle.par}
-        elapsedMs={elapsedMs}
+        elapsedMs={
+          mode === 'daily' && !replayingDaily && todayResult
+            ? todayResult.elapsedMs
+            : elapsedMs
+        }
         targetCount={puzzle.targetCount}
-        litHistory={litHistory}
+        litHistory={
+          mode === 'daily' && !replayingDaily && todayResult
+            ? todayResult.litHistory
+            : litHistory
+        }
         stats={stats}
         community={community}
         sharedToComments={Boolean(todayResult?.sharedToComments)}
@@ -857,6 +981,7 @@ export const PrismVaultApp = () => {
         }}
         onCopyShareText={handleCopyShareText}
         onOpenLeaderboard={openLeaderboard}
+        onReplayDaily={handleReplayDaily}
         onPlayEndless={handleNextPracticeLevel}
         onClose={() => setVictoryOpen(false)}
       />
