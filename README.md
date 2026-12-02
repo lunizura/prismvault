@@ -1,5 +1,7 @@
 # PrismVault (Daily Laser Vault)
 
+> Built for hackathon submission.
+
 **PrismVault** is a daily 6x6 optical laser puzzle built natively for Reddit using **Devvit Web** (React 19, TypeScript, Tailwind CSS v4, Vite, Hono, and Devvit Redis).
 
 Every UTC day (`YYYY-MM-DD`), all Redditors receive the exact same deterministically seeded 6x6 vault chamber, guaranteed solvable with an exhaustively verified optimal **Par** move count. Rotate solid mirrors and dichroic beam splitters to energize every crystal receptor simultaneously, climb the subreddit's Top-10 daily leaderboard, keep your daily streak alive, and post a 100% spoiler-free emoji grid directly into the post comments.
