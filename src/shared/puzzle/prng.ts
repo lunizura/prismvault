@@ -1,3 +1,5 @@
+import type { DifficultyTier } from './types.ts';
+
 /**
  * FNV-1a 32-bit string hash for deterministic cross-platform seeding.
  */
@@ -86,6 +88,42 @@ export function getPuzzleNumber(dateKey: string): number {
   const targetMs = Date.UTC(y, m - 1, d);
   const diffDays = Math.floor((targetMs - LAUNCH_EPOCH_UTC_MS) / MS_PER_DAY);
   return Math.max(1, diffDays + 1);
+}
+
+/**
+ * Returns the UTC day of week (0 = Sun, 1 = Mon, ..., 6 = Sat) for a YYYY-MM-DD key.
+ */
+export function getUtcDayOfWeek(dateKey: string): number {
+  const parts = dateKey.split('-').map((p) => Number.parseInt(p, 10));
+  const y = parts[0] ?? 2026;
+  const m = parts[1] ?? 11;
+  const d = parts[2] ?? 30;
+  return new Date(Date.UTC(y, m - 1, d)).getUTCDay();
+}
+
+/**
+ * Weekly Daily Vault difficulty rhythm (NYT-style escalation):
+ * Mon-Wed: Standard | Thu-Fri: Hard | Sat: Weekend Expert | Sun: Weekend Master
+ */
+export function getDailyDifficultyForDate(dateKey: string): DifficultyTier {
+  const dow = getUtcDayOfWeek(dateKey);
+  if (dow === 0) return 'master';
+  if (dow === 6) return 'expert';
+  if (dow === 4 || dow === 5) return 'hard';
+  return 'standard';
+}
+
+export function getDailyDifficultyLabel(tier: DifficultyTier): string {
+  switch (tier) {
+    case 'standard':
+      return 'Standard';
+    case 'hard':
+      return 'Hard';
+    case 'expert':
+      return 'Weekend Expert';
+    case 'master':
+      return 'Weekend Master';
+  }
 }
 
 /**

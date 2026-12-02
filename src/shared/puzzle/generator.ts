@@ -1,4 +1,11 @@
-import { createPrng, getPuzzleNumber, pickRandom, randInt, shuffleInPlace } from './prng.ts';
+import {
+  createPrng,
+  getDailyDifficultyForDate,
+  getPuzzleNumber,
+  pickRandom,
+  randInt,
+  shuffleInPlace,
+} from './prng.ts';
 import { reflectDirection, traceBoard } from './raytracer.ts';
 import {
   DIR_DELTA,
@@ -681,12 +688,15 @@ export function generatePuzzle(
 }
 
 export function generateDailyPuzzle(dateKey: string): PuzzleSpec {
+  const tier = getDailyDifficultyForDate(dateKey);
+  const config =
+    tier === 'standard' ? DAILY_CONFIG : ENDLESS_TIER_CONFIGS[tier];
   return generatePuzzle(
     `daily:${dateKey}`,
     'daily',
     getPuzzleNumber(dateKey),
     dateKey,
-    DAILY_CONFIG
+    config
   );
 }
 

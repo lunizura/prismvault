@@ -5,7 +5,12 @@ import { StrictMode, useEffect, useState, type MouseEvent as ReactMouseEvent } f
 import { createRoot } from 'react-dom/client';
 import type { SplashStatsPayload } from '../shared/api.ts';
 import { generateDailyPuzzle } from '../shared/puzzle/generator.ts';
-import { getPuzzleNumber, getTodayDateKey } from '../shared/puzzle/prng.ts';
+import {
+  getDailyDifficultyForDate,
+  getDailyDifficultyLabel,
+  getPuzzleNumber,
+  getTodayDateKey,
+} from '../shared/puzzle/prng.ts';
 
 function SplashOpticalCrest({ solved }: { solved: boolean }) {
   const mainBeam = solved ? '#34d399' : '#fbbf24';
@@ -250,17 +255,35 @@ export const Splash = () => {
     void requestExpandedMode(e.nativeEvent, 'game');
   };
 
+  const dailyTier = getDailyDifficultyForDate(stats.dateKey);
+  const dailyTierLabel = getDailyDifficultyLabel(dailyTier);
+  const tierBadgeClass =
+    dailyTier === 'master'
+      ? 'border-rose-400/50 bg-rose-500/15 text-rose-200'
+      : dailyTier === 'expert'
+        ? 'border-orange-400/50 bg-orange-500/15 text-orange-200'
+        : dailyTier === 'hard'
+          ? 'border-amber-400/45 bg-amber-500/15 text-amber-200'
+          : '';
+
   return (
     <main className="flex min-h-full w-full flex-col items-center justify-center px-4 py-5 text-slate-100">
       <div className="flex w-full max-w-[380px] flex-col items-center gap-4 text-center">
         {/* Title & Daily Stamp */}
         <div className="space-y-1">
-          <div className="flex items-center justify-center gap-2 font-mono-tabular text-xs font-medium text-amber-300/90">
+          <div className="flex flex-wrap items-center justify-center gap-2 font-mono-tabular text-xs font-medium text-amber-300/90">
             <span>DAILY VAULT #{stats.puzzleNumber}</span>
             <span aria-hidden="true" className="text-slate-600">
               /
             </span>
             <span className="text-slate-400">{stats.dateKey}</span>
+            {dailyTier !== 'standard' && (
+              <span
+                className={`rounded border px-1.5 py-0.5 text-[10px] font-bold tracking-wider uppercase ${tierBadgeClass}`}
+              >
+                {dailyTierLabel}
+              </span>
+            )}
           </div>
           <h1 className="text-2xl font-bold tracking-tight text-slate-50">
             PrismVault

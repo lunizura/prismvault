@@ -1,7 +1,12 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import { generateDailyPuzzle, generatePracticePuzzle } from '../shared/puzzle/generator.ts';
-import { getPreviousDateKey, getPuzzleNumber, getTodayDateKey } from '../shared/puzzle/prng.ts';
+import {
+  getDailyDifficultyForDate,
+  getPreviousDateKey,
+  getPuzzleNumber,
+  getTodayDateKey,
+} from '../shared/puzzle/prng.ts';
 import { traceBoard, tracePuzzle } from '../shared/puzzle/raytracer.ts';
 import { buildSpoilerFreeShareText } from '../shared/puzzle/share.ts';
 import { GRID_SIZE, type CellDef, type MirrorOrientation } from '../shared/puzzle/types.ts';
@@ -42,8 +47,9 @@ void describe('PrismVault deterministic optical puzzle engine', async () => {
 
       assert.equal(puzzle.puzzleNumber, day + 1);
       assert.equal(puzzle.cells.length, GRID_SIZE * GRID_SIZE);
-      assert.ok(puzzle.targetCount >= 2 && puzzle.targetCount <= 3);
-      assert.ok(puzzle.par >= 4 && puzzle.par <= 7, `Par out of range on ${dateKey}: ${puzzle.par}`);
+      assert.equal(puzzle.difficulty, getDailyDifficultyForDate(dateKey));
+      assert.ok(puzzle.targetCount >= 2 && puzzle.targetCount <= 4);
+      assert.ok(puzzle.par >= 4 && puzzle.par <= 9, `Par out of range on ${dateKey}: ${puzzle.par}`);
 
       const initial = puzzle.rotatables.map((r) => r.initialOrientation);
       const startTrace = tracePuzzle(puzzle, initial);

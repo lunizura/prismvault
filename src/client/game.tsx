@@ -15,6 +15,7 @@ import {
   formatDuration,
   generateDailyPuzzle,
   generatePracticePuzzle,
+  getDailyDifficultyLabel,
   getEndlessDifficultyForLevel,
   getFirstLevelForDifficulty,
   getMsUntilNextUtcDay,
@@ -641,7 +642,7 @@ export const PrismVaultApp = () => {
             </h1>
             <p className="font-mono-tabular text-[11px] text-slate-400">
               {mode === 'daily'
-                ? `Daily #${puzzle.puzzleNumber} · ${dateKey}`
+                ? `Daily #${puzzle.puzzleNumber} · ${getDailyDifficultyLabel(puzzle.difficulty)}`
                 : `Endless #${practiceLevel} · u/${username}`}
             </p>
           </div>

@@ -1,3 +1,5 @@
+import { getDailyDifficultyForDate, getDailyDifficultyLabel } from './prng.ts';
+
 export type ShareGridInput = {
   puzzleNumber: number;
   dateKey: string;
@@ -93,8 +95,11 @@ export function buildSpoilerFreeShareText(input: ShareGridInput): string {
       ? `\n... (+${history.length - maxRows} steps)`
       : '';
 
+  const tier = getDailyDifficultyForDate(dateKey);
+  const tierTag = tier === 'standard' ? '' : ` · ${getDailyDifficultyLabel(tier)}`;
+
   return [
-    `**PrismVault #${puzzleNumber}** (${dateKey}) | ${rating}`,
+    `**PrismVault #${puzzleNumber}** (${dateKey}${tierTag}) | ${rating}`,
     statParts.join(' · '),
     '',
     ...rows,
